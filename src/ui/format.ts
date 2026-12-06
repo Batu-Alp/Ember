@@ -23,9 +23,44 @@ export function loadWord(pct: number): string {
   return "Light";
 }
 
+/**
+ * Colour band for a temperature. Hot = the default alert thresholds (CPU 90 °C, GPU 85 °C);
+ * warn = 10 °C below. Phase 5 will read the thresholds from the config.
+ */
+export function tempLevel(c: number, kind: "cpu" | "gpu"): Level {
+  const hot = kind === "cpu" ? 90 : 85;
+  if (c >= hot) return "hot";
+  if (c >= hot - 10) return "warn";
+  return "ok";
+}
+
+/** "NVIDIA GeForce GTX 1050" → "NVIDIA", "Intel(R) UHD Graphics 630" → "Intel". */
+export function adapterShort(name: string | null): string {
+  if (!name) return "";
+  return name.split(/[\s(]/)[0];
+}
+
+/** Writes only when the value changed, so WebView2 doesn't re-lay-out unchanged text. */
+export function setText(el: HTMLElement, text: string): void {
+  if (el.textContent !== text) el.textContent = text;
+}
+
+/** Sets a bar's width (0..100 %) only when it changed. */
+export function setWidth(el: HTMLElement, pct: number): void {
+  // Compare against our own cache: the browser normalizes style.width ("12.0%" → "12%").
+  const w = `${Math.max(0, Math.min(pct, 100)).toFixed(1)}%`;
+  if (el.dataset.w !== w) {
+    el.dataset.w = w;
+    el.style.width = w;
+  }
+}
+
+/** Sets the ok/warn/hot class; touches the DOM only when it changes. */
 export function setLevelClass(el: Element, level: Level | null): void {
-  el.classList.remove("ok", "warn", "hot");
-  if (level) el.classList.add(level);
+  for (const l of ["ok", "warn", "hot"] as const) {
+    const want = l === level;
+    if (el.classList.contains(l) !== want) el.classList.toggle(l, want);
+  }
 }
 
 export function fmtPct(v: number): string {

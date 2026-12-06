@@ -10,7 +10,7 @@ use tracing_subscriber::{fmt, prelude::*, EnvFilter};
 pub fn run() {
     tauri::Builder::default()
         .manage(state::AppState::new())
-        .invoke_handler(tauri::generate_handler![commands::get_history])
+        .invoke_handler(tauri::generate_handler![commands::get_history, commands::get_status])
         .setup(|app| {
             init_logging(app.handle());
             tracing::info!("Ember {} starting", app.package_info().version);

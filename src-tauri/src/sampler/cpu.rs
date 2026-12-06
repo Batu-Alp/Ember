@@ -4,9 +4,7 @@ use std::collections::HashMap;
 
 use sysinfo::{CpuRefreshKind, Pid, ProcessRefreshKind, ProcessesToUpdate, RefreshKind, System};
 
-use crate::model::{AppGroup, CpuSnapshot, ProcessSample, SelfUsage};
-
-const TOP_N: usize = 10;
+use crate::model::{CpuSnapshot, ProcessSample, SelfUsage};
 
 pub struct CpuSampler {
     sys: System,
@@ -16,8 +14,8 @@ pub struct CpuSampler {
 
 pub struct CpuReading {
     pub cpu: CpuSnapshot,
-    pub top: Vec<ProcessSample>,
-    pub apps: Vec<AppGroup>,
+    /// Every process except PID 0, unsorted.
+    pub all: Vec<ProcessSample>,
     pub self_usage: SelfUsage,
 }
 
@@ -58,7 +56,7 @@ impl CpuSampler {
         };
 
         let procs = self.sys.processes();
-        let mut all: Vec<ProcessSample> = procs
+        let all: Vec<ProcessSample> = procs
             .iter()
             // PID 0 = "System Idle Process": its "usage" is idle time, not load.
             .filter(|(pid, _)| pid.as_u32() != 0)
@@ -66,20 +64,15 @@ impl CpuSampler {
                 pid: pid.as_u32(),
                 name: p.name().to_string_lossy().into_owned(),
                 cpu_pct: p.cpu_usage() / self.logical_cores,
-                gpu_pct: None, // Phase 3 (PDH).
+                gpu_pct: None, // filled in by the sampler from PDH
+                gpu_adapter: None,
                 mem_mb: p.memory() / (1024 * 1024),
             })
             .collect();
-        let apps = group_by_app(&all);
-
-        all.sort_unstable_by(|a, b| b.cpu_pct.total_cmp(&a.cpu_pct));
-        all.truncate(TOP_N);
-
         let self_usage = self.self_usage();
         CpuReading {
             cpu,
-            top: all,
-            apps,
+            all,
             self_usage,
         }
     }
@@ -120,29 +113,6 @@ impl CpuSampler {
         usage.mem_mb = mem_bytes / (1024 * 1024);
         usage
     }
-}
-
-/// Groups processes by executable name (case-insensitive), sums CPU and memory, returns top N by CPU.
-fn group_by_app(procs: &[ProcessSample]) -> Vec<AppGroup> {
-    let mut groups: HashMap<String, AppGroup> = HashMap::new();
-    for p in procs {
-        let g = groups
-            .entry(p.name.to_lowercase())
-            .or_insert_with(|| AppGroup {
-                name: p.name.clone(),
-                cpu_pct: 0.0,
-                gpu_pct: None,
-                mem_mb: 0,
-                process_count: 0,
-            });
-        g.cpu_pct += p.cpu_pct;
-        g.mem_mb += p.mem_mb;
-        g.process_count += 1;
-    }
-    let mut apps: Vec<AppGroup> = groups.into_values().collect();
-    apps.sort_unstable_by(|a, b| b.cpu_pct.total_cmp(&a.cpu_pct).then(b.mem_mb.cmp(&a.mem_mb)));
-    apps.truncate(TOP_N);
-    apps
 }
 
 fn refresh_processes(sys: &mut System) {

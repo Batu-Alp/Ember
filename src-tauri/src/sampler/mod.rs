@@ -1,15 +1,23 @@
 //! The single sampler thread: 1 s fixed-rate loop → `Snapshot` → ring buffer → (if visible) event.
 
 mod cpu;
+mod gpu;
+mod gpu_power;
+mod gpu_process;
+mod rank;
 
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use tauri::{AppHandle, Emitter, Manager};
 
-use crate::{model::Snapshot, state::AppState};
+use crate::{
+    model::{SensorStatus, Snapshot},
+    state::AppState,
+};
 
 pub const INTERVAL: Duration = Duration::from_secs(1);
 pub const SNAPSHOT_EVENT: &str = "snapshot";
+pub const STATUS_EVENT: &str = "status";
 
 /// How often to write Ember's own average cost to the log.
 const SELF_REPORT_EVERY: u32 = 60;
@@ -30,8 +38,25 @@ fn run(app: AppHandle) {
         }
     };
 
+    let mut status = SensorStatus {
+        cpu_temp: Some("CPU temperature sensor is not set up yet (coming in a later update).".into()),
+        ..Default::default()
+    };
     tracing::info!("CPU temp: N/A (sidecar not implemented yet: Phase 6, and disabled by default)");
-    tracing::info!("GPU: N/A (NVML/PDH not implemented yet: Phase 3)");
+
+    let mut gpu = gpu::GpuSampler::new()
+        .map_err(|e| {
+            tracing::warn!("GPU: N/A ({e})");
+            status.gpu = Some(e);
+        })
+        .ok();
+    let mut gpu_procs = gpu_process::GpuProcessSampler::new()
+        .map_err(|e| {
+            tracing::warn!("per-process GPU: N/A ({e})");
+            status.gpu_process = Some(e);
+        })
+        .ok();
+    publish_status(&app, status.clone());
 
     let mut next = Instant::now() + INTERVAL;
     let mut self_cpu_sum = 0.0f32;
@@ -51,17 +76,39 @@ fn run(app: AppHandle) {
 
         let started = Instant::now();
         let reading = cpu.sample();
+        let gpu_snap = gpu.as_mut().map(|g| g.sample());
+
+        let mut all = reading.all;
+        if let Some(sampler) = gpu_procs.as_mut() {
+            match sampler.sample() {
+                Ok(map) => {
+                    status.gpu_process = None;
+                    for p in &mut all {
+                        // No entry = no GPU activity this second.
+                        let g = map.get(&p.pid);
+                        p.gpu_pct = Some(g.map_or(0.0, |g| g.pct));
+                        p.gpu_adapter = g.and_then(|g| g.adapter.clone());
+                    }
+                }
+                Err(e) => status.gpu_process = Some(e),
+            }
+        }
+        let processes = rank::top_processes(&all);
+        let apps = rank::top_apps(&all);
+
         let mut self_usage = reading.self_usage;
         self_usage.sample_ms = started.elapsed().as_secs_f32() * 1000.0;
 
         let snap = Snapshot {
             ts_ms: unix_ms(),
             cpu: reading.cpu,
-            gpu: None, // Phase 3.
-            processes: reading.top,
-            apps: reading.apps,
+            gpu: gpu_snap,
+            processes,
+            apps,
             self_usage,
         };
+
+        publish_status(&app, status.clone());
 
         self_cpu_sum += snap.self_usage.cpu_pct;
         self_samples += 1;
@@ -83,6 +130,15 @@ fn run(app: AppHandle) {
             if let Err(e) = app.emit(SNAPSHOT_EVENT, &snap) {
                 tracing::warn!("emit snapshot failed: {e}");
             }
+        }
+    }
+}
+
+/// Stores the status and emits it only when it changed (rare), visible or not.
+fn publish_status(app: &AppHandle, status: SensorStatus) {
+    if app.state::<AppState>().set_status(status.clone()) {
+        if let Err(e) = app.emit(STATUS_EVENT, &status) {
+            tracing::warn!("emit status failed: {e}");
         }
     }
 }

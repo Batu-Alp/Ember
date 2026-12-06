@@ -37,9 +37,7 @@
               <dd><span class="na" id="cpu-temp">N/A</span></dd>
             </div>
           </dl>
-          <p class="hint" id="cpu-temp-hint">
-            The CPU temperature sensor is optional and turned off. It will be available in a later update.
-          </p>
+          <p class="hint" id="cpu-temp-hint" hidden></p>
 
           <h3>Load per thread</h3>
           <div class="cores" id="cores"></div>
@@ -48,21 +46,33 @@
         <article class="card" id="gpu-card">
           <div class="card-head">
             <h2>Graphics (GPU)</h2>
-            <span class="badge muted">N/A</span>
+            <span class="badge" id="gpu-level">–</span>
           </div>
+          <div class="subtitle" id="gpu-name"></div>
           <div class="metric">
-            <span class="big na">N/A</span>
+            <span class="big" id="gpu-usage">–</span><span class="unit" id="gpu-unit">%</span>
+            <span class="metric-label">load</span>
           </div>
-          <p class="hint">
-            GPU load, temperature and video memory are not read yet. They arrive in the next update
-            (NVIDIA GeForce GTX 1050).
-          </p>
+          <div class="bar"><div class="fill" id="gpu-bar"></div></div>
+
+          <dl class="facts">
+            <div>
+              <dt>Temperature</dt>
+              <dd id="gpu-temp" class="na">N/A</dd>
+            </div>
+            <div>
+              <dt>Video memory</dt>
+              <dd id="gpu-vram" class="na">N/A</dd>
+            </div>
+          </dl>
+          <div class="bar thin"><div class="fill" id="vram-bar"></div></div>
+          <p class="hint" id="gpu-hint" hidden></p>
         </article>
       </section>
 
       <section class="panel">
         <div class="panel-head">
-          <h2>What is using your CPU right now</h2>
+          <h2>What is using your computer right now</h2>
           <div class="tabs" role="tablist">
             <button class="tab active" data-view="apps" role="tab">By app</button>
             <button class="tab" data-view="procs" role="tab">By process</button>
@@ -74,7 +84,8 @@
         </table>
         <p class="hint">
           CPU % is the share of the <b>whole</b> processor (all threads), the same scale Task Manager uses.
-          “By app” adds up all processes of the same program (for example, every Chrome tab).
+          GPU % is the busiest graphics engine the program uses, on the GPU named next to it.
+          Click the CPU or GPU header to sort. “By app” adds up all processes of the same program.
           Memory* counts memory shared between processes, so it reads higher than Task Manager.
         </p>
       </section>

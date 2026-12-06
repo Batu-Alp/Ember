@@ -13,6 +13,7 @@ export interface AppGroup {
   name: string;
   cpuPct: number;
   gpuPct: number | null;
+  gpuAdapter: string | null;
   memMb: number;
   processCount: number;
 }
@@ -25,6 +26,8 @@ export interface CpuSnapshot {
 
 export interface GpuSnapshot {
   name: string;
+  /** false = switched off to save power (idle); null = unknown. */
+  poweredOn: boolean | null;
   usagePct: number | null;
   tempC: number | null;
   vramUsedMb: number | null;
@@ -36,6 +39,7 @@ export interface ProcessSample {
   name: string;
   cpuPct: number;
   gpuPct: number | null;
+  gpuAdapter: string | null;
   memMb: number;
 }
 
@@ -44,4 +48,11 @@ export interface SelfUsage {
   memMb: number;
   processCount: number;
   sampleMs: number;
+}
+
+/** Why each sensor is N/A; `null` = working. */
+export interface SensorStatus {
+  gpu: string | null;
+  gpuProcess: string | null;
+  cpuTemp: string | null;
 }
