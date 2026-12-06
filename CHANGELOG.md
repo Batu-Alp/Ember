@@ -7,6 +7,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-06
+
 ### Added
 - Tauri 2 desktop app (Rust backend, vanilla TypeScript frontend).
 - One sampler thread on a fixed 1-second schedule, keeping the last 5 minutes of samples in memory.
