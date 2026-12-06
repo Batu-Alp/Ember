@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ember</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand"><span class="logo"></span>Ember</div>
+      <div class="status" id="status"><span class="dot"></span><span id="status-text">Starting…</span></div>
+    </header>
+
+    <main>
+      <section class="summary" id="summary">
+        <div class="summary-title" id="summary-title">Collecting the first reading…</div>
+        <div class="summary-detail" id="summary-detail"></div>
+      </section>
+
+      <section class="cards">
+        <article class="card" id="cpu-card">
+          <div class="card-head">
+            <h2>Processor (CPU)</h2>
+            <span class="badge" id="cpu-level">–</span>
+          </div>
+          <div class="metric">
+            <span class="big" id="cpu-usage">–</span><span class="unit">%</span>
+            <span class="metric-label">load</span>
+          </div>
+          <div class="bar"><div class="fill" id="cpu-bar"></div></div>
+
+          <dl class="facts">
+            <div>
+              <dt>Temperature</dt>
+              <dd><span class="na" id="cpu-temp">N/A</span></dd>
+            </div>
+          </dl>
+          <p class="hint" id="cpu-temp-hint">
+            The CPU temperature sensor is optional and turned off. It will be available in a later update.
+          </p>
+
+          <h3>Load per thread</h3>
+          <div class="cores" id="cores"></div>
+        </article>
+
+        <article class="card" id="gpu-card">
+          <div class="card-head">
+            <h2>Graphics (GPU)</h2>
+            <span class="badge muted">N/A</span>
+          </div>
+          <div class="metric">
+            <span class="big na">N/A</span>
+          </div>
+          <p class="hint">
+            GPU load, temperature and video memory are not read yet. They arrive in the next update
+            (NVIDIA GeForce GTX 1050).
+          </p>
+        </article>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>What is using your CPU right now</h2>
+          <div class="tabs" role="tablist">
+            <button class="tab active" data-view="apps" role="tab">By app</button>
+            <button class="tab" data-view="procs" role="tab">By process</button>
+          </div>
+        </div>
+        <table class="ptable">
+          <thead id="ptable-head"></thead>
+          <tbody id="ptable-body"></tbody>
+        </table>
+        <p class="hint">
+          CPU % is the share of the <b>whole</b> processor (all threads), the same scale Task Manager uses.
+          “By app” adds up all processes of the same program (for example, every Chrome tab).
+          Memory* counts memory shared between processes, so it reads higher than Task Manager.
+        </p>
+      </section>
+    </main>
+
+    <footer class="foot" id="self"></footer>
+  </body>
+</html>
