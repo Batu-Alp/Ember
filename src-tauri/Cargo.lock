@@ -737,7 +737,7 @@ checksum = "4ef6b89e5b37196644d8796de5268852ff179b44e96276cf4290264843743bb7"
 
 [[package]]
 name = "ember"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "nvml-wrapper",
  "parking_lot 0.13.0",
