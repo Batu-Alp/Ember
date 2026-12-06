@@ -61,6 +61,32 @@ running.
 CPU usage is computed from two samples one second apart. Ember takes a warm-up sample at start-up,
 so its first reading is real, but a process that has just started shows 0 % for its first second.
 
+## Compatibility
+
+Ember is not tied to a particular laptop. It detects the hardware at start-up and shows **N/A**,
+with an explanation, for anything the machine can't provide:
+
+| Your machine | What you get |
+|---|---|
+| Any Intel or AMD CPU, any number of cores | CPU load, per thread and per app |
+| NVIDIA GPU (laptop or desktop) | GPU load, temperature, video memory |
+| NVIDIA Optimus laptop | The above, plus "Off · Power saving" while Windows has the NVIDIA GPU switched off |
+| AMD or Intel graphics only | GPU card shows N/A (NVIDIA only for now); per-app GPU usage still works for every GPU |
+| Windows in any language | Works. Performance counters are looked up by their English names, which Windows supports in every language. |
+| Small screens (e.g. 1366×768) | The window shrinks to fit the screen |
+
+To see how Ember behaves without some data sources, turn them off with the `EMBER_DISABLE`
+environment variable:
+
+```powershell
+$env:EMBER_DISABLE = "nvml"                 # as on a machine without an NVIDIA GPU
+$env:EMBER_DISABLE = "nvml,gpu-process"     # also without per-app GPU counters
+npm run tauri dev
+```
+
+So far Ember has been tested on one machine (Acer Nitro, i5-9300H, GTX 1050 + Intel UHD 630,
+Windows 10 22H2) and with the switches above. Reports from other hardware are welcome.
+
 ## Requirements
 
 - Windows 10 (1709 or later) or Windows 11, 64-bit

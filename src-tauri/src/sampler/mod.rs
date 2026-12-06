@@ -44,18 +44,45 @@ fn run(app: AppHandle) {
     };
     tracing::info!("CPU temp: N/A (sidecar not implemented yet: Phase 6, and disabled by default)");
 
-    let mut gpu = gpu::GpuSampler::new()
+    // EMBER_DISABLE=nvml,gpu-process turns sources off, to test how Ember behaves on machines
+    // without an NVIDIA GPU or without GPU performance counters.
+    let disabled = std::env::var("EMBER_DISABLE").unwrap_or_default().to_ascii_lowercase();
+    let off = |name: &str| disabled.split(',').any(|s| s.trim() == name);
+
+    let gpu_init = if off("nvml") {
+        Err("disabled by EMBER_DISABLE".to_string())
+    } else {
+        gpu::GpuSampler::new()
+    };
+    let mut gpu = gpu_init
         .map_err(|e| {
             tracing::warn!("GPU: N/A ({e})");
-            status.gpu = Some(e);
+            status.gpu = Some(
+                "No NVIDIA GPU or driver found. GPU load, temperature and video memory are read \
+                 from NVIDIA's driver, so they are not available on this computer."
+                    .into(),
+            );
         })
         .ok();
-    let mut gpu_procs = gpu_process::GpuProcessSampler::new()
+
+    let procs_init = if off("gpu-process") {
+        Err("disabled by EMBER_DISABLE".to_string())
+    } else {
+        gpu_process::GpuProcessSampler::new()
+    };
+    let mut gpu_procs = procs_init
         .map_err(|e| {
             tracing::warn!("per-process GPU: N/A ({e})");
-            status.gpu_process = Some(e);
+            status.gpu_process = Some(
+                "Windows does not provide per-app GPU data on this computer \
+                 (needs Windows 10 1709+ and a WDDM 2.x graphics driver)."
+                    .into(),
+            );
         })
         .ok();
+    if let (Some(msg), Some(_)) = (status.gpu.as_mut(), gpu_procs.as_ref()) {
+        msg.push_str(" The GPU column in the table below still shows GPU use per app, for every GPU.");
+    }
     publish_status(&app, status.clone());
 
     let mut next = Instant::now() + INTERVAL;
