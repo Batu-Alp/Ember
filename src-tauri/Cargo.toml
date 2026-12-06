@@ -1,6 +1,6 @@
 [package]
 name = "ember"
-version = "0.2.0"
+version = "0.3.0"
 description = "Ember - shows why your laptop is heating up"
 edition = "2021"
 
@@ -17,6 +17,14 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sysinfo = { version = "0.40.5", default-features = false, features = ["system"] }
 parking_lot = "0.13"
+nvml-wrapper = "0.13.0"
+windows = { version = "0.101", features = [
+    "Win32_Foundation",
+    "Win32_System_Performance",
+    "Win32_Graphics_Dxgi",
+    "Win32_Devices_DeviceAndDriverInstallation",
+    "Win32_Devices_Properties",
+] }
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 tracing-appender = "0.2.5"

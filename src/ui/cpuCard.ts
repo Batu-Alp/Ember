@@ -1,32 +1,35 @@
 // CPU card: big load number, bar, temperature, per-thread mini bars.
-import type { Snapshot } from "../types";
-import { $, fmtPct, loadLevel, loadWord, setLevelClass } from "./format";
+import type { SensorStatus, Snapshot } from "../types";
+import { $, fmtPct, loadLevel, loadWord, setLevelClass, setText, setWidth, tempLevel } from "./format";
 
 let coreFills: HTMLElement[] = [];
 let coreLabels: HTMLElement[] = [];
 
-export function renderCpuCard(s: Snapshot): void {
+export function renderCpuCard(s: Snapshot, status: SensorStatus | null): void {
   const pct = s.cpu.usagePct;
   const level = loadLevel(pct);
 
-  $("cpu-usage").textContent = fmtPct(pct);
+  setText($("cpu-usage"), fmtPct(pct));
   const bar = $("cpu-bar");
-  bar.style.width = `${Math.min(pct, 100)}%`;
+  setWidth(bar, pct);
   setLevelClass(bar, level === "ok" ? null : level);
 
   const badge = $("cpu-level");
-  badge.textContent = loadWord(pct);
+  setText(badge, loadWord(pct));
   setLevelClass(badge, level);
 
   const temp = $("cpu-temp");
   const hint = $("cpu-temp-hint");
   if (s.cpu.tempC === null) {
-    temp.textContent = "N/A";
+    setText(temp, "N/A");
     temp.classList.add("na");
+    setLevelClass(temp, null);
+    setText(hint, status?.cpuTemp ?? "CPU temperature is not available.");
     hint.hidden = false;
   } else {
-    temp.textContent = `${s.cpu.tempC.toFixed(0)} °C`;
+    setText(temp, `${s.cpu.tempC.toFixed(0)} °C`);
     temp.classList.remove("na");
+    setLevelClass(temp, tempLevel(s.cpu.tempC, "cpu"));
     hint.hidden = true;
   }
 
@@ -36,11 +39,11 @@ export function renderCpuCard(s: Snapshot): void {
 function renderCores(values: number[]): void {
   if (coreFills.length !== values.length) buildCores(values.length);
   values.forEach((v, i) => {
-    coreFills[i].style.height = `${Math.min(v, 100)}%`;
+    const h = `${Math.min(v, 100).toFixed(0)}%`;
+    if (coreFills[i].style.height !== h) coreFills[i].style.height = h;
     const lvl = loadLevel(v);
     setLevelClass(coreFills[i], lvl === "ok" ? null : lvl);
-    coreLabels[i].textContent = `${v.toFixed(0)}%`;
-    coreLabels[i].parentElement!.title = `Thread ${i}: ${v.toFixed(1)} %`;
+    setText(coreLabels[i], `${v.toFixed(0)}%`);
   });
 }
 
@@ -52,6 +55,7 @@ function buildCores(n: number): void {
   for (let i = 0; i < n; i++) {
     const core = document.createElement("div");
     core.className = "core";
+    core.title = `Thread ${i}`;
     const col = document.createElement("div");
     col.className = "core-col";
     const fill = document.createElement("div");

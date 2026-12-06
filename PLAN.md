@@ -6,7 +6,7 @@ This file tracks the phase plan, the design decisions and progress. See [README.
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Plan | ✅ approved 2026-12-06 |
-| 2 | Skeleton: Tauri 2 app + sampler (CPU %, per-core, top processes via sysinfo), plain text UI | ✅ built, awaiting user test |
+| 2 | Skeleton: Tauri 2 app + sampler (CPU %, per-core, top processes via sysinfo), plain text UI | ✅ tested by user, committed on `main` |
 
 ### Phase 2 notes
 - **Measured self-cost** (release build, window visible, 60 s average): **0.58 % CPU**, 7 processes (Ember + WebView2). One sample takes about 40 ms, almost all of it the sysinfo process refresh.
@@ -22,11 +22,24 @@ This file tracks the phase plan, the design decisions and progress. See [README.
   - UI language: **English** (user's choice).
   - The uPlot graph is still Phase 4.
 - **Phase 3 input:** sysinfo 0.40 has a `gpu` feature with `Process::gpu_usage()`. Check how it computes this on Windows (PDH? which aggregation?) before writing our own `gpu_process.rs`.
-| 3 | GPU via NVML + per-process GPU via PDH | ⏳ |
+| 3 | GPU via NVML + per-process GPU via PDH | ✅ built on `phase-3-gpu`, awaiting user test |
 | 4 | Frontend: gauges, sortable process table, uPlot 5-minute graph | ⏳ |
 | 5 | Tray, close-to-tray, threshold notifications, config + settings | ⏳ |
 | 6 | CPU temperature sidecar (.NET + LHM), elevation, N/A fallback | ⏳ |
 | 7 | README: build/run, admin/sidecar, known limits | ⏳ |
+
+### Phase 3 notes
+- **sysinfo's `gpu` feature was rejected.** It adds one PDH counter per process and *sums* across all engines and adapters, so it doesn't match Task Manager. Our `gpu_process.rs` uses one wildcard counter: sum per (pid, adapter, engine type), then max. Adapter names come from DXGI (LUID → description). Spot-checked against `Get-Counter` with the same aggregation; the numbers matched.
+- **Optimus (risk 1), measured:**
+  - When idle, the GTX 1050 sits in **D3 (off)**. NVML then returns 0 °C and "internal driver error" for load.
+  - `gpu_power.rs` reads the PnP power state (`DEVPKEY_Device_PowerData`) each tick and **skips NVML while the card is off**. The UI shows "Off · Power saving".
+  - A 0 °C reading is always treated as N/A.
+  - Test: `nvidia-smi` woke the card, and it went back to D3 within about 3 s with Ember running, so Ember doesn't keep it awake.
+  - **Not tested here:** NVML values while the GPU is genuinely busy (needs a game or 3D load).
+- **Self-cost:**
+  - The dashboard first measured 1.6–2.2 %. Removing CSS transitions, updating table rows in place, and only writing changed text/width/class brought it to **0.42–0.58 %** (3 × 60 s, release, window visible).
+  - The sampler takes 12–30 ms per tick.
+- `SensorStatus` (`get_status` + `status` event) carries the N/A reasons to the UI.
 
 ## Decisions (agreed in Phase 1)
 1. **Sidecar transport: named pipe, not stdout.**

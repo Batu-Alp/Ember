@@ -10,15 +10,36 @@ use tracing_subscriber::{fmt, prelude::*, EnvFilter};
 pub fn run() {
     tauri::Builder::default()
         .manage(state::AppState::new())
-        .invoke_handler(tauri::generate_handler![commands::get_history])
+        .invoke_handler(tauri::generate_handler![commands::get_history, commands::get_status])
         .setup(|app| {
             init_logging(app.handle());
             tracing::info!("Ember {} starting", app.package_info().version);
+            if let Some(w) = app.get_webview_window("main") {
+                fit_to_screen(&w);
+            }
             sampler::spawn(app.handle().clone());
             Ok(())
         })
         .run(tauri::generate_context!())
         .expect("error while running Ember");
+}
+
+/// The default window size (tauri.conf.json) is too tall for small laptop screens such as
+/// 1366×768: shrink it to the monitor's work area (minus the taskbar) and center it.
+fn fit_to_screen(w: &tauri::WebviewWindow) {
+    let (Ok(Some(monitor)), Ok(size)) = (w.current_monitor(), w.outer_size()) else {
+        return;
+    };
+    let area = monitor.work_area().size;
+    let max_w = (area.width as f64 * 0.95) as u32;
+    let max_h = (area.height as f64 * 0.95) as u32;
+    if size.width <= max_w && size.height <= max_h {
+        return;
+    }
+    let new = tauri::PhysicalSize::new(size.width.min(max_w), size.height.min(max_h));
+    tracing::info!("window {}x{} does not fit the screen, resizing to {}x{}", size.width, size.height, new.width, new.height);
+    let _ = w.set_size(new);
+    let _ = w.center();
 }
 
 /// Logs to `%LOCALAPPDATA%\com.ember.monitor\logs\ember.log` and to stdout.
